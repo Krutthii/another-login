@@ -12,15 +12,23 @@
 import { useState } from "react";
 import type { SyntheticEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { motion } from "motion/react";
 import { changePassword } from "../auth";
+import { useAuthMotion } from "../useAuthMotion";
+import { buttonMotion } from "../motion";
+import AuthScreen from "./AuthScreen";
+import Field from "./Field";
+import FormError from "./FormError";
+import SubmitButton from "./SubmitButton";
 
-const inputClasses =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
-
-const labelClasses = "mb-1 block text-sm font-medium text-slate-700";
+// react-router's Link rendered as a Motion component, so it can take the
+// same hover and tap gestures as a real button. motion.create() is how you
+// wrap any component that forwards a ref.
+const MotionLink = motion.create(Link);
 
 export default function ResetPassword() {
   const navigate = useNavigate();
+  const variants = useAuthMotion();
 
   // `useSearchParams` reads the part of the address after the "?".
   // For /reset-password?email=ada@x.com this gives us "ada@x.com".
@@ -58,83 +66,74 @@ export default function ResetPassword() {
     navigate("/login");
   }
 
+  const backToSignIn = (
+    <p className="text-center text-sm text-brand/70">
+      <Link
+        to="/login"
+        className="font-medium text-brand underline-offset-4 hover:underline"
+      >
+        Back to sign in
+      </Link>
+    </p>
+  );
+
   // If someone opens this page directly there is no email to work with.
   if (email === "") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-        <div className="w-full max-w-sm rounded-xl bg-white p-8 text-center shadow-md">
-          <h1 className="text-2xl font-bold text-slate-900">Link not valid</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            This reset link is missing its email address.
-          </p>
-          <Link
-            to="/forgot-password"
-            className="mt-6 inline-block text-sm font-semibold text-indigo-600 hover:underline"
-          >
-            Request a new link
-          </Link>
-        </div>
-      </div>
+      <AuthScreen
+        title="Link not valid"
+        subtitle="This reset link is missing its email address."
+        footer={backToSignIn}
+      >
+        <MotionLink
+          to="/forgot-password"
+          {...buttonMotion}
+          className="inline-block rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-brand-white shadow-md shadow-brand/25 transition-colors hover:bg-brand-deep"
+        >
+          Request a new link
+        </MotionLink>
+      </AuthScreen>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow-md">
-        <h1 className="text-2xl font-bold text-slate-900">New password</h1>
-        <p className="mt-1 mb-6 text-sm text-slate-500">
-          Choose a new password for <strong>{email}</strong>.
-        </p>
+    <AuthScreen
+      title="New password"
+      subtitle={"Choose a new password for " + email + "."}
+      footer={backToSignIn}
+    >
+      <motion.form
+        onSubmit={handleSubmit}
+        noValidate
+        variants={variants.container}
+      >
+        <FormError message={error} />
 
-        <form onSubmit={handleSubmit}>
-          {error && (
-            <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </div>
-          )}
+        <Field
+          id="password"
+          label="New password"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          placeholder="At least 8 characters"
+          autoComplete="new-password"
+          autoFocus
+          variants={variants.item}
+        />
 
-          <div className="mb-4">
-            <label htmlFor="password" className={labelClasses}>
-              New password
-            </label>
-            <input
-              id="password"
-              type="password"
-              className={inputClasses}
-              placeholder="At least 8 characters"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
+        <Field
+          id="confirmPassword"
+          label="Confirm new password"
+          type="password"
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          placeholder="Type it again"
+          autoComplete="new-password"
+          variants={variants.item}
+        />
 
-          <div className="mb-4">
-            <label htmlFor="confirmPassword" className={labelClasses}>
-              Confirm new password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              className={inputClasses}
-              placeholder="Type it again"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
-            Save new password
-          </button>
-        </form>
-
-        <p className="mt-4 text-center text-sm text-slate-600">
-          <Link to="/login" className="text-indigo-600 hover:underline">
-            Back to sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+        <SubmitButton variants={variants.item}>Save new password</SubmitButton>
+      </motion.form>
+    </AuthScreen>
   );
 }

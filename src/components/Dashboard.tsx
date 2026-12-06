@@ -7,6 +7,7 @@
 
 import { Navigate, useNavigate } from "react-router-dom";
 import { getLoggedInUser, signOut } from "../auth";
+import Logo from "./Logo";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -36,18 +37,20 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 p-4">
-      <div className="mx-auto mt-16 max-w-md rounded-xl bg-white p-8 shadow-md">
-        <h1 className="text-2xl font-bold text-slate-900">Hello, {user.name}</h1>
+    <div className="min-h-screen bg-linear-to-br from-brand-mist via-brand-ghost to-brand-lavender/60 p-4">
+      <div className="mx-auto mt-16 max-w-md rounded-2xl border border-brand-lavender/60 bg-brand-white p-8 shadow-xl shadow-brand/10">
+        <Logo className="mb-6" />
 
-        <p className="mt-2 text-sm text-slate-600">
+        <h1 className="text-center text-2xl font-bold text-brand">Hello, {user.name}</h1>
+
+        <p className="mt-2 text-center text-sm text-brand/70">
           You are signed in as {user.email}.
         </p>
 
         <button
           type="button"
           onClick={handleSignOut}
-          className="mt-6 w-full rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+          className="mt-6 w-full rounded-lg border border-brand bg-brand-white py-2.5 text-sm font-semibold text-brand transition hover:bg-brand hover:text-brand-white focus:ring-2 focus:ring-brand/30 focus:outline-none"
         >
           Sign out
         </button>

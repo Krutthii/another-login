@@ -2,3 +2,141 @@
    After this, classes like "bg-slate-100" or "rounded-lg" work anywhere
    in the project. There is nothing else to set up. */
 @import "tailwindcss";
+
+/* ============================================================================
+   The brand palette.
+
+   `@theme` is Tailwind v4's way of adding your own colours. Every name you
+   define here becomes a whole family of classes automatically:
+
+     --color-brand  ->  bg-brand  text-brand  border-brand  ring-brand  ...
+
+   Defining them ONCE here means changing a brand colour later is a one-line
+   edit, instead of hunting through every component.
+
+   Opacity still works on these: bg-brand/10 is Royal Plum at 10%.
+   ========================================================================= */
+@theme {
+  /* Royal Plum (Dark Accent) — the one dark colour in the set, so it does
+     all the heavy lifting: body headings, buttons, links, focus rings.
+     It is the only palette colour with enough contrast to carry text. */
+  --color-brand: #514354;
+
+  /* A slightly deeper plum, mixed from the one above. Not part of the
+     palette sheet: it exists only so buttons have somewhere to go on
+     hover, since every other brand colour is lighter, not darker. */
+  --color-brand-deep: #3e3341;
+
+  /* Muted Lilac (Secondary) — borders, chart bars, quiet accents. */
+  --color-brand-lilac: #baa7bf;
+
+  /* Soft Lavender (Primary) — the signature colour: the brand panel,
+     tinted surfaces, the softer end of gradients. */
+  --color-brand-lavender: #d7c9db;
+
+  /* Lavender Mist (Tint) — the lightest lavender. Panel highlights and
+     hover washes. */
+  --color-brand-mist: #eae2ed;
+
+  /* Ghost White (Background) — the page behind the form. Just off white,
+     so a true-white card still reads as a card. */
+  --color-brand-ghost: #f8f8fa;
+
+  /* Pure White — cards, and the plate the wordmark sits on. */
+  --color-brand-white: #ffffff;
+}
+
+/* ============================================================================
+   Animations.
+
+   Plain CSS keyframes are written once here, then registered with Tailwind
+   through the `--animate-*` names in the @theme block below. Registering them
+   is what turns `float` into a real utility class you can write as
+   `animate-float` on any element.
+   ========================================================================= */
+
+/* A slow up-and-down bob. Used for the logo and the floating cards. */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+/* Big soft colour blobs wandering around the brand panel's background. */
+@keyframes drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(40px, -30px) scale(1.12);
+  }
+  66% {
+    transform: translate(-30px, 25px) scale(0.92);
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+/* A soft halo behind the wordmark, breathing in and out. */
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+
+/* Content sliding up into place as the page opens. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The category strip sliding leftwards. It travels exactly half the row,
+   because the row holds the same list twice: at -50% the second copy sits
+   where the first started, so the jump back to 0 cannot be seen. */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@theme {
+  /* Each of these becomes an `animate-...` class. */
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-drift: drift 22s ease-in-out infinite;
+  --animate-glow: glow 5s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-marquee: marquee 26s linear infinite;
+}
+
+/* Respect the operating-system "reduce motion" setting. Anyone who finds
+   movement uncomfortable (or gets motion sickness from it) sees the same
+   layout, just still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

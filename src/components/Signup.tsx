@@ -2,20 +2,24 @@
 // Signup.tsx — the create-account page.
 //
 // Same shape as Login.tsx, just with more boxes to fill in and more checks.
+// Because the boxes are <Field> components, adding one costs a few lines and
+// it joins the staggered entrance automatically.
 // ============================================================================
 
 import { useState } from "react";
 import type { SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
 import { isValidEmail, signUp } from "../auth";
-
-const inputClasses =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
-
-const labelClasses = "mb-1 block text-sm font-medium text-slate-700";
+import { useAuthMotion } from "../useAuthMotion";
+import AuthScreen from "./AuthScreen";
+import Field from "./Field";
+import FormError from "./FormError";
+import SubmitButton from "./SubmitButton";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const variants = useAuthMotion();
 
   // One piece of state per box on the form.
   const [name, setName] = useState("");
@@ -61,91 +65,80 @@ export default function Signup() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow-md">
-        <h1 className="text-2xl font-bold text-slate-900">Create an account</h1>
-        <p className="mt-1 mb-6 text-sm text-slate-500">
-          It only takes a moment.
-        </p>
-
-        <form onSubmit={handleSubmit}>
-          {error && (
-            <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          <div className="mb-4">
-            <label htmlFor="name" className={labelClasses}>
-              Full name
-            </label>
-            <input
-              id="name"
-              type="text"
-              className={inputClasses}
-              placeholder="Ada Lovelace"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-
-          <div className="mb-4">
-            <label htmlFor="email" className={labelClasses}>
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              className={inputClasses}
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
-
-          <div className="mb-4">
-            <label htmlFor="password" className={labelClasses}>
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              className={inputClasses}
-              placeholder="At least 8 characters"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-
-          <div className="mb-4">
-            <label htmlFor="confirmPassword" className={labelClasses}>
-              Confirm password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              className={inputClasses}
-              placeholder="Type it again"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
-            Create account
-          </button>
-        </form>
-
-        <p className="mt-4 text-center text-sm text-slate-600">
+    <AuthScreen
+      title="Create an account"
+      subtitle="Join for member-only offers, early sale access and free delivery."
+      footer={
+        <p className="text-center text-sm text-brand/70">
           Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-indigo-600 hover:underline">
+          <Link
+            to="/login"
+            className="font-semibold text-brand underline-offset-4 hover:underline"
+          >
             Sign in
           </Link>
         </p>
-      </div>
-    </div>
+      }
+    >
+      <motion.form
+        onSubmit={handleSubmit}
+        noValidate
+        variants={variants.container}
+      >
+        <FormError message={error} />
+
+        <Field
+          id="name"
+          label="Full name"
+          value={name}
+          onChange={setName}
+          placeholder="Your full name"
+          autoComplete="name"
+          autoFocus
+          variants={variants.item}
+        />
+
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          placeholder="you@example.com"
+          autoComplete="email"
+          variants={variants.item}
+        />
+
+        {/* The two password boxes sit side by side once there is room for
+            them, and stack on a narrow screen. They still arrive one after
+            the other, because the stagger follows document order rather than
+            wherever the grid happens to place them. */}
+        <div className="grid gap-x-5 sm:grid-cols-2">
+          <Field
+            id="password"
+            label="Password"
+            type="password"
+            value={password}
+            onChange={setPassword}
+            placeholder="8+ characters"
+            autoComplete="new-password"
+            variants={variants.item}
+          />
+
+          <Field
+            id="confirmPassword"
+            label="Confirm password"
+            type="password"
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            placeholder="Type it again"
+            autoComplete="new-password"
+            variants={variants.item}
+          />
+        </div>
+
+        <SubmitButton variants={variants.item}>Create account</SubmitButton>
+      </motion.form>
+    </AuthScreen>
   );
 }
