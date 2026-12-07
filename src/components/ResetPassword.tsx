@@ -13,12 +13,13 @@ import { useState } from "react";
 import type { SyntheticEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "motion/react";
-import { changePassword } from "../auth";
+import { changePassword, validatePassword } from "../auth";
 import { useAuthMotion } from "../useAuthMotion";
 import { buttonMotion } from "../motion";
 import AuthScreen from "./AuthScreen";
 import Field from "./Field";
 import FormError from "./FormError";
+import PasswordRules from "./PasswordRules";
 import SubmitButton from "./SubmitButton";
 
 // react-router's Link rendered as a Motion component, so it can take the
@@ -45,8 +46,10 @@ export default function ResetPassword() {
     event.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Your password must be at least 8 characters long.");
+    // The same four rules as signing up; see validatePassword in auth.ts.
+    const weak = validatePassword(password);
+    if (weak !== "") {
+      setError(weak);
       return;
     }
 
@@ -115,7 +118,7 @@ export default function ResetPassword() {
           type="password"
           value={password}
           onChange={setPassword}
-          placeholder="At least 8 characters"
+          placeholder="Create a password"
           autoComplete="new-password"
           autoFocus
           variants={variants.item}
@@ -131,6 +134,8 @@ export default function ResetPassword() {
           autoComplete="new-password"
           variants={variants.item}
         />
+
+        <PasswordRules password={password} />
 
         <SubmitButton variants={variants.item}>Save new password</SubmitButton>
       </motion.form>

@@ -10,11 +10,12 @@ import { useState } from "react";
 import type { SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { isValidEmail, signUp } from "../auth";
+import { isValidEmail, signUp, validatePassword } from "../auth";
 import { useAuthMotion } from "../useAuthMotion";
 import AuthScreen from "./AuthScreen";
 import Field from "./Field";
 import FormError from "./FormError";
+import PasswordRules from "./PasswordRules";
 import SubmitButton from "./SubmitButton";
 
 export default function Signup() {
@@ -43,8 +44,11 @@ export default function Signup() {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Your password must be at least 8 characters long.");
+    // One call covers all four rules, and names only the ones still
+    // missing. The same list drives the checklist under the boxes.
+    const weak = validatePassword(password);
+    if (weak !== "") {
+      setError(weak);
       return;
     }
 
@@ -120,7 +124,7 @@ export default function Signup() {
             type="password"
             value={password}
             onChange={setPassword}
-            placeholder="8+ characters"
+            placeholder="Create a password"
             autoComplete="new-password"
             variants={variants.item}
           />
@@ -136,6 +140,10 @@ export default function Signup() {
             variants={variants.item}
           />
         </div>
+
+        {/* Ticks the rules off as they are met, and gets out of the way
+            once they all are. */}
+        <PasswordRules password={password} />
 
         <SubmitButton variants={variants.item}>Create account</SubmitButton>
       </motion.form>

@@ -60,6 +60,14 @@ export function findUser(email: string): User | undefined {
 // Creates a new account.
 // Returns an error message as a string, or "" when everything worked.
 export function signUp(name: string, email: string, password: string): string {
+  // Checked here as well as on the page. This stands in for the server, and
+  // a rule enforced only in the form is no rule at all — see the notes by
+  // passwordRules at the bottom of this file.
+  const weak = validatePassword(password);
+  if (weak !== "") {
+    return weak;
+  }
+
   if (findUser(email)) {
     return "An account with that email already exists.";
   }
@@ -113,6 +121,13 @@ export function getLoggedInUser(): User | null {
 // Replaces someone's password. Used by the reset-password page.
 // Returns an error message as a string, or "" when it worked.
 export function changePassword(email: string, newPassword: string): string {
+  // Same rules as signing up: resetting a password must not be a way around
+  // them.
+  const weak = validatePassword(newPassword);
+  if (weak !== "") {
+    return weak;
+  }
+
   const users = getUsers();
   const index = users.findIndex(
     (user) => user.email.toLowerCase() === email.trim().toLowerCase(),
@@ -133,4 +148,89 @@ export function changePassword(email: string, newPassword: string): string {
 // Real email rules are much messier, so a real app lets the server decide.
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+// --- Password rules ---------------------------------------------------------
+//
+// The rules live here, as data, rather than as a pile of `if` statements in
+// the signup page. Three things fall out of that:
+//
+//   * signUp and changePassword below both enforce them, so a weak password
+//     cannot sneak in through the reset page. In a real app this file is the
+//     server, and the server is the only place a rule actually counts: a
+//     check in the browser is a courtesy to the user, not a defence.
+//   * The pages can show a live checklist by mapping over the same list, so
+//     what the user is told and what is enforced cannot drift apart.
+//   * Adding a rule is one entry here and nothing else.
+
+export type PasswordRule = {
+  // Used as the React key in the checklist.
+  id: string;
+  // How the rule reads in the checklist, e.g. "A capital letter".
+  label: string;
+  // How it reads inside a sentence, e.g. "...still needs a capital letter".
+  phrase: string;
+  // Returns true when the password satisfies this rule.
+  test: (password: string) => boolean;
+};
+
+export const passwordRules: PasswordRule[] = [
+  {
+    id: "length",
+    label: "8 characters or more",
+    phrase: "8 characters or more",
+    test: (password) => password.length >= 8,
+  },
+  {
+    id: "capital",
+    label: "A capital letter",
+    phrase: "a capital letter",
+    test: (password) => /[A-Z]/.test(password),
+  },
+  {
+    id: "number",
+    label: "A number",
+    phrase: "a number",
+    test: (password) => /[0-9]/.test(password),
+  },
+  {
+    id: "symbol",
+    label: "A symbol, like ! ? @ #",
+    phrase: "a symbol",
+    // Anything that is not a letter, a number or a space. Spaces are
+    // excluded deliberately: a password of "Passwor d1" should not count as
+    // having a symbol just because it contains a gap.
+    test: (password) => /[^A-Za-z0-9\s]/.test(password),
+  },
+];
+
+// Which rules a given password passes. The checklist under the password box
+// renders straight from this.
+export function checkPassword(password: string) {
+  return passwordRules.map((rule) => ({
+    ...rule,
+    met: rule.test(password),
+  }));
+}
+
+// Returns "" when the password is strong enough, or a sentence naming only
+// what is still missing — telling someone "8 characters, a capital, a number
+// and a symbol" when all they forgot was the symbol is needless work for them.
+export function validatePassword(password: string): string {
+  const missing = passwordRules.filter((rule) => !rule.test(password));
+
+  if (missing.length === 0) {
+    return "";
+  }
+
+  const phrases = missing.map((rule) => rule.phrase);
+
+  // "a" / "a and b" / "a, b and c" — join all but the last with commas, then
+  // put "and" before the final one.
+  const list =
+    phrases.length === 1
+      ? phrases[0]
+      : phrases.slice(0, -1).join(", ") + " and " + phrases[phrases.length - 1];
+
+  return "Your password still needs " + list + ".";
 }

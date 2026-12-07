@@ -120,9 +120,10 @@ export default function Login() {
           onChange={setEmail}
           placeholder="you@example.com"
           // Lets the browser and password managers offer the saved address.
-          autoComplete="email"
+          autoComplete="off" //email
           autoFocus
           variants={variants.item}
+
         />
 
         <Field
@@ -134,7 +135,7 @@ export default function Login() {
           value={password}
           onChange={setPassword}
           placeholder="Your password"
-          autoComplete="current-password"
+          autoComplete="new-password" //current
           variants={variants.item}
           labelAction={
             <Link
@@ -155,5 +156,6 @@ export default function Login() {
         <SubmitButton variants={variants.item}>Sign in</SubmitButton>
       </motion.form>
     </AuthScreen>
+    
   );
 }
