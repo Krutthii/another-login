@@ -40,6 +40,11 @@ type FieldProps = {
   autoComplete?: string;
   autoFocus?: boolean;
 
+  // Locked while the form is submitting. Editing a box whose value has
+  // already been sent is a way to end up looking at an error that belongs to
+  // text you can no longer see.
+  disabled?: boolean;
+
   // Something to sit on the right of the label row, e.g. a "Forgot
   // password?" link.
   labelAction?: ReactNode;
@@ -62,6 +67,7 @@ export default function Field({
   placeholder,
   autoComplete,
   autoFocus,
+  disabled,
   labelAction,
   adornment,
   variants,
@@ -113,11 +119,17 @@ export default function Field({
           placeholder={placeholder}
           autoComplete={autoComplete}
           autoFocus={autoFocus}
+          disabled={disabled}
           // No focus:ring here — the animated span above is the focus
           // indicator. The border colour still changes, which keeps the
           // field legible if the ring is ever not painted.
+          //
+          // The disabled colours are dimmed rather than greyed out: the text
+          // someone just typed should still be readable while it is being
+          // sent, otherwise the form looks like it has thrown their answers
+          // away.
           className={
-            "relative w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-brand transition-colors outline-none placeholder:text-brand/40 " +
+            "relative w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-brand transition-colors outline-none placeholder:text-brand/40 disabled:cursor-not-allowed disabled:bg-brand-ghost disabled:text-brand/60 " +
             (focused ? "border-brand" : "border-brand-lavender") +
             (adornment ? " pr-11" : "")
           }

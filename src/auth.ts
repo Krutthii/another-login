@@ -11,8 +11,18 @@
 //   JSON.stringify(value)  ->  turns an object/array into a string
 //   JSON.parse(text)       ->  turns that string back into an object/array
 //
-// When you later build a real backend, you only need to change THIS file.
-// The pages never touch localStorage directly, they just call these functions.
+// Two things make this file behave like a server rather than like a variable:
+//
+//   1. THE ACTIONS ARE ASYNC. signIn, signUp, signOut and changePassword all
+//      return a Promise and take a moment to finish, because a real one would
+//      be a network request. localStorage itself is instant, so the pause is
+//      faked — but it is the honest shape, and it is what forces the pages to
+//      have a "working on it" state. Swapping in a real `fetch` later becomes
+//      a change inside these four functions and nowhere else.
+//
+//   2. IT ANNOUNCES CHANGES. Anything that changes who is signed in calls
+//      `notify`, and AuthContext.tsx listens. No component reads localStorage
+//      directly, so nothing can go stale.
 // ============================================================================
 
 // A "type" describes the shape of an object. It is only a note for TypeScript,
@@ -27,6 +37,70 @@ export type User = {
 // shows up as an error instead of silently reading the wrong box.
 const USERS_KEY = "users";
 const LOGGED_IN_KEY = "loggedInEmail";
+
+// --- Pretending to be a network ---------------------------------------------
+
+// How long a "request" takes. One number, so the whole app can be sped up or
+// slowed down from here while you are working on the loading states.
+const REQUEST_MS = 450;
+
+// Checking an existing session is quicker than a round trip: the browser
+// usually has the answer already. Short, but not free — see restoreSession.
+const SESSION_MS = 180;
+
+// Returns a Promise that finishes after `ms` milliseconds, so `await wait(500)`
+// reads as "pause here for half a second".
+//
+// This is the ONLY reason the functions below are async. Delete these calls
+// and everything still works — it just stops being honest about being a
+// server, and the loading states in the pages would never be seen.
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// --- Telling the app that something changed ---------------------------------
+//
+// A Set of functions to call whenever the signed-in user changes. React
+// subscribes to this in AuthContext.tsx through useSyncExternalStore, which is
+// the official way to read a value that lives outside React.
+//
+// Why not let components read localStorage themselves? Because localStorage
+// never tells anyone when it changes. A component that read it during render
+// would show whatever happened to be true the last time it re-rendered.
+
+type Listener = () => void;
+
+const listeners = new Set<Listener>();
+
+// Call this to be told about future changes. It hands back a function that
+// cancels the subscription — the shape React's useSyncExternalStore expects.
+export function subscribe(listener: Listener): () => void {
+  listeners.add(listener);
+
+  // The `storage` event fires when ANOTHER tab of this site writes to
+  // localStorage. Listening to it is what makes signing out in one tab sign
+  // you out in the others. It deliberately does not fire in the tab that did
+  // the writing, which is exactly why `notify` below exists as well.
+  function onStorage(event: StorageEvent) {
+    if (event.key === LOGGED_IN_KEY || event.key === USERS_KEY) {
+      listener();
+    }
+  }
+
+  window.addEventListener("storage", onStorage);
+
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+// Tell every subscriber to take another look.
+function notify() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
 
 // --- Reading and writing the list of accounts -------------------------------
 
@@ -55,11 +129,47 @@ export function findUser(email: string): User | undefined {
   );
 }
 
+// --- The current session ----------------------------------------------------
+
+// The email of whoever is signed in, or null. This is the "snapshot" React
+// reads on every render, so it has to be cheap, and it has to return the SAME
+// value when nothing has changed. A string does; an object built fresh on
+// every call would look new each time and re-render for ever.
+export function getSessionEmail(): string | null {
+  return localStorage.getItem(LOGGED_IN_KEY);
+}
+
+// Checks, once on startup, whether the saved session is still usable.
+//
+// A real app cannot know whether it is signed in without asking the server:
+// the cookie may have expired, or the account may have been deleted since.
+// That question takes time, and that gap is why real apps show a spinner
+// before choosing between the dashboard and the login page. AuthProvider
+// waits for this before it renders any route.
+export async function restoreSession(): Promise<void> {
+  await wait(SESSION_MS);
+
+  const email = getSessionEmail();
+
+  // A session pointing at an account that no longer exists is not a session.
+  if (email !== null && !findUser(email)) {
+    localStorage.removeItem(LOGGED_IN_KEY);
+  }
+
+  notify();
+}
+
 // --- The four actions the pages need ----------------------------------------
 
 // Creates a new account.
 // Returns an error message as a string, or "" when everything worked.
-export function signUp(name: string, email: string, password: string): string {
+export async function signUp(
+  name: string,
+  email: string,
+  password: string,
+): Promise<string> {
+  await wait(REQUEST_MS);
+
   // Checked here as well as on the page. This stands in for the server, and
   // a rule enforced only in the form is no rule at all — see the notes by
   // passwordRules at the bottom of this file.
@@ -82,12 +192,15 @@ export function signUp(name: string, email: string, password: string): string {
 
   // Signing up also signs you in.
   localStorage.setItem(LOGGED_IN_KEY, email.trim().toLowerCase());
+  notify();
   return "";
 }
 
 // Checks the email and password.
 // Returns an error message as a string, or "" when the login worked.
-export function signIn(email: string, password: string): string {
+export async function signIn(email: string, password: string): Promise<string> {
+  await wait(REQUEST_MS);
+
   const user = findUser(email);
 
   // Deliberately the SAME message for both mistakes. If we said "that email
@@ -98,29 +211,28 @@ export function signIn(email: string, password: string): string {
   }
 
   localStorage.setItem(LOGGED_IN_KEY, user.email);
+  notify();
   return "";
 }
 
 // Forgets who is logged in.
-export function signOut() {
+//
+// Async like the others: a real sign-out asks the server to throw the session
+// away, and until it answers the button should look busy.
+export async function signOut(): Promise<void> {
+  await wait(REQUEST_MS);
   localStorage.removeItem(LOGGED_IN_KEY);
-}
-
-// Returns the account that is currently logged in, or null if nobody is.
-// The pages use this to decide whether to show the dashboard.
-export function getLoggedInUser(): User | null {
-  const email = localStorage.getItem(LOGGED_IN_KEY);
-
-  if (email === null) {
-    return null;
-  }
-
-  return findUser(email) ?? null;
+  notify();
 }
 
 // Replaces someone's password. Used by the reset-password page.
 // Returns an error message as a string, or "" when it worked.
-export function changePassword(email: string, newPassword: string): string {
+export async function changePassword(
+  email: string,
+  newPassword: string,
+): Promise<string> {
+  await wait(REQUEST_MS);
+
   // Same rules as signing up: resetting a password must not be a way around
   // them.
   const weak = validatePassword(newPassword);
@@ -139,6 +251,7 @@ export function changePassword(email: string, newPassword: string): string {
 
   users[index].password = newPassword;
   saveUsers(users);
+  notify();
   return "";
 }
 
@@ -146,6 +259,9 @@ export function changePassword(email: string, newPassword: string): string {
 
 // A very simple email check: something, then @, then something, then a dot.
 // Real email rules are much messier, so a real app lets the server decide.
+//
+// Still synchronous, and it should be: it asks the "server" nothing, so
+// turning it into a Promise would only make the pages that call it noisier.
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
@@ -155,7 +271,7 @@ export function isValidEmail(email: string): boolean {
 // The rules live here, as data, rather than as a pile of `if` statements in
 // the signup page. Three things fall out of that:
 //
-//   * signUp and changePassword below both enforce them, so a weak password
+//   * signUp and changePassword above both enforce them, so a weak password
 //     cannot sneak in through the reset page. In a real app this file is the
 //     server, and the server is the only place a rule actually counts: a
 //     check in the browser is a courtesy to the user, not a defence.
